@@ -7,6 +7,8 @@ import {
   GitPullRequest,
   LayoutGrid,
   MessageSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Plus,
   RefreshCw,
   Search,
@@ -26,6 +28,7 @@ import { ModelsPage } from './components/ModelsPage';
 import { OnboardingWizard } from './components/OnboardingWizard';
 import { PoliciesPage } from './components/PoliciesPage';
 import { PullRequestPanel } from './components/PullRequestPanel';
+import { PostmortemPanel } from './components/PostmortemPanel';
 import { type MascotMood, RunLoreMascotIcon } from './components/RunLoreMascot';
 import { SlackCardMirror } from './components/SlackCardMirror';
 import type {
@@ -65,6 +68,7 @@ export function App() {
   const [mcpServers, setMcpServers] = useState<MCPServerView[]>([]);
   const [evalReport, setEvalReport] = useState<EvalCompareReport | null>(null);
   const [showWizard, setShowWizard] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [evalRunning, setEvalRunning] = useState(false);
@@ -236,21 +240,41 @@ export function App() {
   return (
     <div className="flex min-h-screen bg-[#010102] text-[#f7f8f8]">
       {wizardOverlay}
-      {/* Left Sidebar (Linear surface-1 + 1px hairline border) */}
-      <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-[#23252a] bg-[#0f1011] px-3 py-5">
-        <button
-          onClick={() => setPage('landing')}
-          title="Back to Fulcrum Overview"
-          className="mb-6 flex items-center gap-3 rounded-lg px-2 py-1.5 text-left transition hover:bg-[#141516]"
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#23252a] bg-[#010102]">
-            <RunLoreMascotIcon mood={sidebarMood} size={20} />
-          </div>
-          <div>
-            <div className="text-sm font-semibold tracking-[-0.02em] text-[#f7f8f8]">Fulcrum</div>
-            <div className="text-[10px] font-medium text-[#8a8f98]">SRE Control Plane</div>
-          </div>
-        </button>
+      {/* Left Sidebar (Linear surface-1 + 1px hairline border) — collapsible */}
+      <aside
+        className={`sticky top-0 flex h-screen shrink-0 flex-col border-r border-[#23252a] bg-[#0f1011] py-5 transition-all ${
+          sidebarCollapsed ? 'w-14 px-2' : 'w-60 px-3'
+        }`}
+      >
+        <div className={`mb-6 flex items-center ${sidebarCollapsed ? 'flex-col gap-2' : 'justify-between gap-2'}`}>
+          <button
+            onClick={() => setPage('landing')}
+            title="Back to Fulcrum Overview"
+            className={`flex items-center gap-3 rounded-lg px-2 py-1.5 text-left transition hover:bg-[#141516] ${
+              sidebarCollapsed ? 'px-0' : ''
+            }`}
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#23252a] bg-[#010102]">
+              <RunLoreMascotIcon mood={sidebarMood} size={20} />
+            </div>
+            {!sidebarCollapsed && (
+              <div>
+                <div className="text-sm font-semibold tracking-[-0.02em] text-[#f7f8f8]">Fulcrum</div>
+                <div className="text-[10px] font-medium text-[#8a8f98]">SRE Control Plane</div>
+              </div>
+            )}
+          </button>
+          <button
+            onClick={() => setSidebarCollapsed((v) => !v)}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
+            aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
+            className={`shrink-0 rounded-[6px] border border-[#23252a] bg-[#010102] p-1.5 text-[#8a8f98] transition hover:border-[#34343a] hover:text-[#f7f8f8] ${
+              sidebarCollapsed ? '' : 'mr-1'
+            }`}
+          >
+            {sidebarCollapsed ? <PanelLeftOpen className="h-3.5 w-3.5" /> : <PanelLeftClose className="h-3.5 w-3.5" />}
+          </button>
+        </div>
 
         <nav className="space-y-1">
           {navItems.map((item) => {
@@ -260,17 +284,20 @@ export function App() {
               <button
                 key={item.id}
                 onClick={() => setPage(item.id)}
-                className={`flex w-full items-center justify-between rounded-[8px] px-3 py-2 text-left text-xs font-medium transition ${
+                title={sidebarCollapsed ? item.label : undefined}
+                className={`flex w-full items-center rounded-[8px] text-left text-xs font-medium transition ${
+                  sidebarCollapsed ? 'justify-center px-1 py-2' : 'justify-between px-3 py-2'
+                } ${
                   active
                     ? 'border border-[#34343a] bg-[#18191a] text-[#f7f8f8]'
                     : 'border border-transparent text-[#8a8f98] hover:bg-[#141516] hover:text-[#d0d6e0]'
                 }`}
               >
                 <span className="flex items-center gap-2.5">
-                  <Icon className={`h-4 w-4 ${active ? 'text-[#5e6ad2]' : 'text-[#62666d]'}`} />
-                  {item.label}
+                  <Icon className={`h-4 w-4 shrink-0 ${active ? 'text-[#5e6ad2]' : 'text-[#62666d]'}`} />
+                  {!sidebarCollapsed && item.label}
                 </span>
-                {item.badge !== undefined && (
+                {!sidebarCollapsed && item.badge !== undefined && (
                   <span className="rounded-[4px] border border-[#23252a] bg-[#141516] px-1.5 py-0.5 font-mono text-[10px] text-[#d0d6e0]">
                     {item.badge}
                   </span>
@@ -281,6 +308,7 @@ export function App() {
         </nav>
 
         {/* Aurora-inspired CHAT HISTORY sidebar section */}
+        {!sidebarCollapsed && (
         <div className="mt-5 flex min-h-0 flex-1 flex-col overflow-hidden border-t border-[#23252a] pt-3">
           <div className="px-2 text-[10px] font-medium uppercase tracking-[0.06em] text-[#62666d]">
             Chat History
@@ -311,24 +339,37 @@ export function App() {
             )}
           </div>
         </div>
+        )}
+
+        {sidebarCollapsed && <div className="flex-1" />}
 
         <button
           onClick={() => setShowWizard(true)}
-          className="mt-3 flex w-full items-center justify-between rounded-[8px] border border-[#27a644]/35 bg-[#27a644]/10 px-3 py-2 text-[11px] font-medium text-[#27a644] transition hover:bg-[#27a644]/20"
+          title={sidebarCollapsed ? 'Guided Setup Wizard' : undefined}
+          className={`mt-3 flex w-full items-center justify-between rounded-[8px] border border-[#27a644]/35 bg-[#27a644]/10 py-2 text-[11px] font-medium text-[#27a644] transition hover:bg-[#27a644]/20 ${
+            sidebarCollapsed ? 'justify-center px-1' : 'px-3'
+          }`}
         >
-          <span>✨ Guided Setup Wizard</span>
-          <span className="font-mono text-[10px]">6 steps</span>
+          <span>{sidebarCollapsed ? '✨' : '✨ Guided Setup Wizard'}</span>
+          {!sidebarCollapsed && <span className="font-mono text-[10px]">6 steps</span>}
         </button>
 
         <button
           onClick={() => setPage('landing')}
-          className="mt-2 flex w-full items-center justify-between rounded-[8px] border border-[#23252a] bg-[#010102] px-3 py-2 text-[11px] font-medium text-[#8a8f98] transition hover:border-[#34343a] hover:text-[#f7f8f8]"
+          title={sidebarCollapsed ? 'Landing Overview' : undefined}
+          className={`mt-2 flex w-full items-center justify-between rounded-[8px] border border-[#23252a] bg-[#010102] py-2 text-[11px] font-medium text-[#8a8f98] transition hover:border-[#34343a] hover:text-[#f7f8f8] ${
+            sidebarCollapsed ? 'justify-center px-1' : 'px-3'
+          }`}
         >
-          <span>← Landing Overview</span>
-          <span className="font-mono text-[10px] text-[#5e6ad2]">home</span>
+          <span>{sidebarCollapsed ? '←' : '← Landing Overview'}</span>
+          {!sidebarCollapsed && <span className="font-mono text-[10px] text-[#5e6ad2]">home</span>}
         </button>
 
-        <div className="mt-2.5 rounded-[8px] border border-[#23252a] bg-[#141516] p-3 text-[11px]">
+        <div
+          className={`mt-2.5 rounded-[8px] border border-[#23252a] bg-[#141516] p-3 text-[11px] ${
+            sidebarCollapsed ? 'hidden' : ''
+          }`}
+        >
           <div className="flex items-center justify-between">
             <span className="text-[#8a8f98]">Gemini Runtime</span>
             <span
@@ -543,6 +584,8 @@ export function App() {
                   onRejectAction={(actionId, reason) => wrapAction(() => api.rejectAction(actionId, reason))}
                 />
               )}
+
+              {activeIncident && activeIncident.status === 'completed' && <PostmortemPanel incident={activeIncident} />}
             </div>
           )}
 

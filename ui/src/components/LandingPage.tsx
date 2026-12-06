@@ -152,11 +152,14 @@ export function LandingPage({
             <a href="#features" className="transition hover:text-[#f7f8f8]">
               Features
             </a>
-            <a href="#connectors" className="transition hover:text-[#f7f8f8]">
-              Connectors
+            <a href="#learning" className="transition hover:text-[#f7f8f8]">
+              Self-improving
             </a>
             <a href="#slack-sre" className="transition hover:text-[#f7f8f8]">
-              Slack SRE
+              Slack
+            </a>
+            <a href="#connectors" className="transition hover:text-[#f7f8f8]">
+              Connectors
             </a>
           </nav>
 
@@ -190,6 +193,20 @@ export function LandingPage({
           <p className="mx-auto mt-3 max-w-xl text-[17px] leading-[1.55] text-[#8a8f98]">
             Fulcrum traces what changed, verifies every telemetry claim, and gates fixes behind human approval.
           </p>
+
+          {/* One-glance proof strip: who it is, what it does, what it costs */}
+          <div className="mx-auto mt-6 grid max-w-2xl gap-2.5 sm:grid-cols-3">
+            {[
+              { v: 'Seconds', l: 'to a root cause while your team sleeps', c: '#5e6ad2' },
+              { v: '~7%', l: 'of the cost the second time it sees a failure', c: '#27a644' },
+              { v: 'Zero', l: 'changes without a human approving them', c: '#828fff' },
+            ].map((s) => (
+              <div key={s.l} className="linear-inset px-4 py-3 text-left">
+                <div className="text-lg font-semibold" style={{ color: s.c }}>{s.v}</div>
+                <div className="mt-0.5 text-[11px] leading-snug text-[#8a8f98]">{s.l}</div>
+              </div>
+            ))}
+          </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -661,7 +678,7 @@ export function LandingPage({
         </section>
 
         {/* 4.5 THE LEARNING LOOP: investigate once → PR → merge → instant recall (animated) */}
-        <section className="mt-20">
+        <section id="learning" className="mt-20">
           <div className="mb-6 text-center">
             <div className="text-[11px] font-medium uppercase tracking-[0.06em] text-[#5e6ad2]">The Learning Loop</div>
             <h2 className="mt-1.5 text-[30px] font-semibold tracking-[-0.025em] text-[#f7f8f8]">
@@ -760,7 +777,22 @@ export function LandingPage({
             </p>
           </div>
 
-          <div className="mx-auto mt-7 max-w-3xl">
+          {/* Plain-words story: what the card below means, step by step */}
+          <div className="mx-auto mt-5 grid max-w-3xl gap-2.5 sm:grid-cols-3">
+            {[
+              { n: '1', t: 'An alert fires — at 2 AM', d: 'Nobody is awake. Fulcrum wakes up instead and starts investigating on its own.' },
+              { n: '2', t: 'It reads the evidence, then answers here', d: 'Metrics, logs, and the exact Git change — every claim is checked twice before it is posted.' },
+              { n: '3', t: 'You stay in control', d: 'The suggested fix is a proposal. A human approves it; nothing is changed automatically.' },
+            ].map((s) => (
+              <div key={s.n} className="linear-inset p-3.5 text-left">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#5e6ad2]/15 text-[10px] font-semibold text-[#828fff]">{s.n}</div>
+                <div className="mt-1.5 text-xs font-semibold text-[#f7f8f8]">{s.t}</div>
+                <div className="mt-0.5 text-[11px] leading-relaxed text-[#8a8f98]">{s.d}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mx-auto mt-5 max-w-3xl">
             <div className="linear-panel-lg overflow-hidden">
               <div className="flex items-center justify-between border-b border-[#23252a] bg-[#141516] px-5 py-3">
                 <div className="flex items-center gap-2 text-xs font-medium text-[#f7f8f8]">
@@ -813,8 +845,8 @@ export function LandingPage({
                         </p>
                       </div>
                       <div className="mt-2 flex items-center justify-between border-t border-[#23252a] pt-2 text-[10px] text-[#62666d]">
-                        <span>6 model calls · 79,471 tokens</span>
-                        <span className="text-[#5e6ad2]">KB pull request opened →</span>
+                        <span>Cost of this investigation: 6 model calls · 79,471 tokens</span>
+                        <span className="text-[#5e6ad2]">Lesson drafted as a PR for you to review →</span>
                       </div>
                     </div>
 
@@ -850,7 +882,22 @@ export function LandingPage({
             </p>
           </div>
 
-          <div className="mx-auto mt-7 max-w-3xl">
+          {/* Plain-words story: why this is the part that makes Fulcrum improve */}
+          <div className="mx-auto mt-5 grid max-w-3xl gap-2.5 sm:grid-cols-3">
+            {[
+              { n: '1', t: 'The lesson is written down', d: 'Each investigation ends as a draft PR: what broke, the verified cause, and the fix that worked.' },
+              { n: '2', t: 'A human decides what to keep', d: 'Merge it and the lesson is stored in your own Git repo. Reject it and nothing is learned.' },
+              { n: '3', t: 'Next time, it already knows', d: 'The same incident is answered from memory in seconds — about 7% of the cost of a fresh investigation.' },
+            ].map((s) => (
+              <div key={s.n} className="linear-inset p-3.5 text-left">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-[#27a644]/15 text-[10px] font-semibold text-[#27a644]">{s.n}</div>
+                <div className="mt-1.5 text-xs font-semibold text-[#f7f8f8]">{s.t}</div>
+                <div className="mt-0.5 text-[11px] leading-relaxed text-[#8a8f98]">{s.d}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mx-auto mt-5 max-w-3xl">
             <div className="linear-panel-lg overflow-hidden">
               {/* GitHub-style PR header */}
               <div className="flex items-center justify-between border-b border-[#23252a] bg-[#141516] px-5 py-3">
@@ -889,11 +936,11 @@ export function LandingPage({
                     <span className="text-[#828fff]">PR #212</span>. Connections exhausted under checkout load; 5xx rate 0.1% → 38.4%.
                   </p>
                   <p>
-                    <strong className="text-[#f7f8f8]">Verified cause:</strong> GitOps diff between the two reconciled revisions,
-                    confirmed against metrics and logs by the adversarial verify pass.
+                    <strong className="text-[#f7f8f8]">Verified cause:</strong> the exact Git change between the two versions
+                    of your app, confirmed against metrics and logs, then checked again by a second model pass.
                   </p>
                   <div className="flex flex-wrap gap-1.5 pt-1">
-                    {['threat-check: passed', 'kbvalidate: structural ✓', 'provenance permalinks attached', 'trust_factor 0.80'].map((t) => (
+                    {['Security scan: passed', 'Entry validated ✓', 'Links to evidence attached', 'Trust score: 80%'].map((t) => (
                       <span key={t} className="rounded-[4px] bg-[#27a644]/10 px-1.5 py-0.5 font-mono text-[10px] text-[#27a644]">
                         {t}
                       </span>
