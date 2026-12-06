@@ -2,6 +2,8 @@
 /lore
 /lore.exe
 /lore.new.exe
+*.exe
+*.exe~
 .runlore-workbench/
 /dist/
 ui/node_modules/
@@ -37,3 +39,6 @@ website/.hugo_build.lock
 # so a routine `git add -A` swept seven files including a 228 KB review diff into
 # a feature branch (caught in #485 before it merged).
 /.superpowers/
+
+.vercel
+.env*
