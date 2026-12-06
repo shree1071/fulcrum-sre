@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRight,
@@ -18,7 +18,7 @@ import {
   Zap,
 } from 'lucide-react';
 import type { ConnectorView, EvalCompareReport, IncidentRecord, MCPServerView, SystemState } from '../types';
-import { RunLoreMascotIcon, RunLoreMascotMatrix } from './RunLoreMascot';
+import { RunLoreMascotIcon, MOOD_PALETTE, buildSpriteRows } from './RunLoreMascot';
 
 interface Props {
   state: SystemState | null;
@@ -74,6 +74,262 @@ const HERO_SCENARIOS = [
     action: 'rollback Helm rev 18',
     conf: '96%',
   },
+];
+
+/* ---- Hero Lory: full-box pixel mascot that sheds water-like pixel droplets ----
+   Hovering releases pixels taken from Lory's actual body colors; each droplet
+   wobbles up like water, then falls with a lateral sway that follows the mouse's
+   horizontal position as it sweeps across the stage. */
+const FOUNTAIN_LOGOS = ORBITAL_LOGOS;
+
+const LORY_SPRITE_W = 16;
+const LORY_SPRITE_H = 15;
+// Cells that make up Lory's body (not background) — these are the colors droplets borrow.
+const LORY_DROPLET_COLORS: string[] = (() => {
+  const rows = buildSpriteRows(0, 0, false);
+  const seen = new Set<string>();
+  const palette = MOOD_PALETTE.ready;
+  for (const row of rows) {
+    for (const ch of row) {
+      const c = ch === '.' ? null : ch === 'W' || ch === 'E' ? palette.outline : ch === 'P' ? palette.pupil : palette.body;
+      if (c) seen.add(c);
+    }
+  }
+  return [...seen];
+})();
+
+interface Droplet {
+  id: number;
+  x: number; // spawn x as % of stage width
+  y: number; // spawn y as % of stage height (on Lory's body)
+  size: number;
+  color: string;
+  sway: number; // px lateral sway amplitude while rising
+  delay: number;
+}
+
+/* Deterministic 0..1 pseudo-random for static decoration (sparkles). */
+function seededSpark(seed: number) {
+  const x = Math.sin(seed) * 10000;
+  return x - Math.floor(x);
+}
+
+function HeroLoryFountain({ onOpenConnectors }: { onOpenConnectors: () => void }) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const [droplets, setDroplets] = useState<Droplet[]>([]);
+  const [hovered, setHovered] = useState(false);
+  const nextId = useRef(0);
+  const mousePct = useRef(50); // mouse x across the stage, drives fall sway
+
+  // Sweep-driven emission: every ~90ms while the pointer is over the stage, shed a
+  // droplet from a random spot on Lory's body. Droplets clean themselves up after
+  // their animation ends (onAnimationEnd), so the list never grows unbounded.
+  useEffect(() => {
+    if (!hovered) return;
+    const timer = setInterval(() => {
+      const bodySpot = LORY_BODY_SPOTS[Math.floor(Math.random() * LORY_BODY_SPOTS.length)];
+      const d: Droplet = {
+        id: nextId.current++,
+        x: bodySpot.x + (Math.random() * 8 - 4),
+        y: bodySpot.y + (Math.random() * 6 - 3),
+        size: 3 + Math.round(Math.random() * 3),
+        color: LORY_DROPLET_COLORS[Math.floor(Math.random() * LORY_DROPLET_COLORS.length)],
+        sway: 14 + Math.random() * 26,
+        delay: 0,
+      };
+      setDroplets((prev) => [...prev.slice(-40), d]);
+    }, 90);
+    return () => clearInterval(timer);
+  }, [hovered]);
+
+  const handleMove = (e: React.MouseEvent) => {
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (rect) mousePct.current = ((e.clientX - rect.left) / rect.width) * 100;
+  };
+
+  const removeDroplet = (id: number) => setDroplets((prev) => prev.filter((d) => d.id !== id));
+
+  return (
+    <div className="relative rounded-[14px] border border-[#23252a] bg-[#040407] p-4 sm:p-5">
+      {/* Tool connection targets across the top */}
+      <div className="flex flex-wrap items-center justify-center gap-2">
+        {FOUNTAIN_LOGOS.slice(0, 6).map((logo, i) => (
+          <div
+            key={logo.id}
+            className={`flex h-10 w-10 items-center justify-center rounded-[9px] border bg-[#0f1011] p-1.5 transition-all duration-500 ${
+              hovered ? 'scale-105 border-[#5e6ad2]/70 shadow-[0_0_16px_rgba(94,106,210,0.35)]' : 'border-[#23252a]'
+            }`}
+            style={{ transitionDelay: `${i * 90}ms` }}
+            title={logo.label}
+          >
+            <div className="flex h-full w-full items-center justify-center rounded-[5px] bg-white p-0.5">
+              <img src={logo.logo} alt={logo.label} className="h-full w-full object-contain" />
+            </div>
+          </div>
+        ))}
+      </div>
+      <div className="mt-1 text-center text-[10px] text-[#62666d]">
+        {hovered ? 'pixels rising like water — move across to sweep them' : 'hover Lory — her pixels rise and fall'}
+      </div>
+
+      {/* Full-box stage: Lory fills it; droplets rise, wobble, fall with the mouse sway */}
+      <div
+        ref={stageRef}
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => {
+          setHovered(false);
+          setDroplets([]);
+        }}
+        onMouseMove={handleMove}
+        className="relative mt-2 h-[300px] w-full overflow-hidden rounded-[12px] border border-[#141516] bg-[#040407] sm:h-[340px]"
+      >
+        {/* Lory: fills the entire box */}
+        <button
+          onClick={onOpenConnectors}
+          title="Lory watches your connected tools — click to open Connectors"
+          aria-label="Lory — open Connectors"
+          className="absolute inset-0 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#5e69d1]/50"
+        >
+          <LoryFullBox hovered={hovered} />
+        </button>
+
+        {/* water-like droplets */}
+        {droplets.map((d) => (
+          <span
+            key={d.id}
+            onAnimationEnd={() => removeDroplet(d.id)}
+            className="lory-droplet"
+            style={{
+              left: `${d.x}%`,
+              top: `${d.y}%`,
+              width: d.size,
+              height: d.size,
+              background: d.color,
+              ['--sway' as string]: `${((mousePct.current - 50) / 50) * d.sway}px`,
+              ['--rise' as string]: `${-(60 + d.sway * 2)}px`,
+            }}
+          />
+        ))}
+
+        {/* landing pad */}
+        <div className="absolute bottom-1 left-1/2 h-[3px] w-32 -translate-x-1/2 rounded-full bg-gradient-to-r from-transparent via-[#5e6ad2]/40 to-transparent" />
+      </div>
+
+      <div className="mt-2 flex items-center justify-between text-[10px] text-[#62666d]">
+        <span className="font-mono tracking-wider">LORY · SENTINEL</span>
+        <span className="inline-flex items-center gap-1 text-[#27a644]">
+          <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#27a644]" />
+          watching {FOUNTAIN_LOGOS.length} tools
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/* Lory rendered big, filling the box: a 16x15 sprite scaled up with crisp edges.
+   Pupils track the cursor and she blinks like the matrix version. */
+function LoryFullBox({ hovered }: { hovered: boolean }) {
+  const ref = useRef<HTMLButtonElement | null>(null);
+  const [gaze, setGaze] = useState<{ dx: -1 | 0 | 1; dy: -1 | 0 | 1; blink: boolean }>({ dx: 0, dy: 0, blink: false });
+
+  useEffect(() => {
+    const onMove = (e: MouseEvent) => {
+      if (!ref.current) return;
+      const rect = ref.current.getBoundingClientRect();
+      const vx = e.clientX - (rect.left + rect.width / 2);
+      const vy = e.clientY - (rect.top + rect.height / 2);
+      const dx: -1 | 0 | 1 = vx > 120 ? 1 : vx < -120 ? -1 : 0;
+      const dy: -1 | 0 | 1 = vy > 120 ? 1 : vy < -120 ? -1 : 0;
+      setGaze((p) => (p.dx === dx && p.dy === dy ? p : { ...p, dx, dy }));
+    };
+    window.addEventListener('mousemove', onMove, { passive: true });
+    let blinkTimer: ReturnType<typeof setTimeout>;
+    const scheduleBlink = () => {
+      blinkTimer = setTimeout(() => {
+        setGaze((p) => ({ ...p, blink: true }));
+        setTimeout(() => setGaze((p) => ({ ...p, blink: false })), 140);
+        scheduleBlink();
+      }, 2600 + Math.random() * 3000);
+    };
+    scheduleBlink();
+    return () => {
+      window.removeEventListener('mousemove', onMove);
+      clearTimeout(blinkTimer);
+    };
+  }, []);
+
+  const rows = useMemo(() => buildSpriteRows(gaze.dx, gaze.dy, gaze.blink), [gaze]);
+  const palette = MOOD_PALETTE.ready;
+  // Pixelated like the original matrix Lory: every sprite cell drawn with a dark
+  // gap (inset rect) so the pixel grid reads clearly at any size, plus the
+  // background shimmer sparkles behind her.
+  const VB_W = 100;
+  const VB_H = (100 * LORY_SPRITE_H) / LORY_SPRITE_W;
+  const cellX = VB_W / LORY_SPRITE_W;
+  const cellY = VB_H / LORY_SPRITE_H;
+  const gap = Math.min(cellX, cellY) * 0.14;
+
+  const sparkles = useMemo(
+    () =>
+      Array.from({ length: 12 }, (_, i) => ({
+        x: seededSpark(i * 7 + 1),
+        y: seededSpark(i * 13 + 5),
+        s: 0.35 + seededSpark(i * 3 + 2) * 0.5,
+      })),
+    [],
+  );
+
+  return (
+    <button
+      ref={ref}
+      type="button"
+      tabIndex={-1}
+      aria-hidden="true"
+      className={`h-full w-full transition duration-300 ${hovered ? 'scale-[1.03]' : ''}`}
+    >
+      <svg viewBox={`0 0 ${VB_W} ${VB_H}`} className="h-full w-full" shapeRendering="crispEdges" preserveAspectRatio="xMidYMid meet">
+        {/* dark matrix background */}
+        <rect width={VB_W} height={VB_H} fill="#040406" />
+        {/* background shimmer sparkles */}
+        {sparkles.map((sp, i) => (
+          <rect
+            key={`sp-${i}`}
+            x={sp.x * VB_W}
+            y={sp.y * VB_H}
+            width={cellX * sp.s}
+            height={cellY * sp.s}
+            fill={palette.body}
+            opacity={0.16}
+          />
+        ))}
+        {rows.map((row, y) =>
+          row.split('').map((ch, x) => {
+            if (ch === '.') return null;
+            const fill = ch === 'W' || ch === 'E' ? palette.outline : ch === 'P' ? palette.pupil : palette.body;
+            return (
+              <rect
+                key={`${x}-${y}`}
+                x={x * cellX + gap / 2}
+                y={y * cellY + gap / 2}
+                width={cellX - gap}
+                height={cellY - gap}
+                fill={fill}
+              />
+            );
+          }),
+        )}
+      </svg>
+    </button>
+  );
+}
+
+/* Percentage positions on Lory's body (sprite coords → % of the box) used as
+   droplet spawn points. Sampled across head, torso and feet. */
+const LORY_BODY_SPOTS: { x: number; y: number }[] = [
+  { x: 38, y: 22 }, { x: 50, y: 18 }, { x: 62, y: 22 }, // head
+  { x: 32, y: 40 }, { x: 50, y: 36 }, { x: 68, y: 40 }, // upper body
+  { x: 28, y: 58 }, { x: 50, y: 55 }, { x: 72, y: 58 }, // mid body
+  { x: 34, y: 78 }, { x: 50, y: 82 }, { x: 66, y: 78 }, // feet
 ];
 
 const LOOP_STEPS = [
@@ -179,87 +435,88 @@ export function LandingPage({
       </header>
 
       <main className="mx-auto max-w-[1080px] px-6 pb-24 pt-12">
-        {/* 1. CENTERED COMPACT HERO + ABOVE-THE-FOLD SHOWCASE STAGE (Zero Empty Void!) */}
-        <section className="mx-auto max-w-4xl text-center">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#23252a] bg-[#0f1011] px-3 py-1 text-[11px] font-medium tracking-[0.04em] text-[#d0d6e0]">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#27a644]" />
-            AI SRE CONTROL PLANE · GEMINI + COMPOSIO
+        {/* 1. HERO: headline left, Lory right with hover pixel-fountain into connected tools */}
+        <section className="grid items-center gap-8 lg:grid-cols-12">
+          <div className="text-center lg:col-span-7 lg:text-left">
+            <div className="inline-flex items-center gap-2 rounded-full border border-[#23252a] bg-[#0f1011] px-3 py-1 text-[11px] font-medium tracking-[0.04em] text-[#d0d6e0]">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#27a644]" />
+              AI SRE CONTROL PLANE · GEMINI + COMPOSIO
+            </div>
+
+            <h1 className="mt-5 text-[44px] font-semibold leading-[1.03] tracking-[-0.035em] text-[#f7f8f8] sm:text-[60px]">
+              Debug outages in seconds.
+            </h1>
+
+            <p className="mx-auto mt-3 max-w-xl text-[16px] leading-[1.55] text-[#8a8f98] lg:mx-0">
+              Fulcrum traces what changed, verifies every telemetry claim, and gates fixes behind human approval.
+            </p>
+
+            <div className="mx-auto mt-6 grid max-w-2xl gap-2.5 sm:grid-cols-3 lg:mx-0">
+              {[
+                { v: 'Seconds', l: 'to a root cause while your team sleeps', c: '#5e6ad2' },
+                { v: '~7%', l: 'of the cost the second time it sees a failure', c: '#27a644' },
+                { v: 'Zero', l: 'changes without a human approving them', c: '#828fff' },
+              ].map((s) => (
+                <div key={s.l} className="linear-inset px-4 py-3 text-left">
+                  <div className="text-lg font-semibold" style={{ color: s.c }}>{s.v}</div>
+                  <div className="mt-0.5 text-[11px] leading-snug text-[#8a8f98]">{s.l}</div>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
+              <button
+                onClick={onOpenWizard}
+                className="linear-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
+              >
+                <Play className="h-4 w-4" />
+                Guided Setup ({connectedCount} Ready)
+              </button>
+              <button
+                onClick={() => onEnterWorkbench('dashboard')}
+                className="linear-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
+              >
+                Open SRE Chat
+              </button>
+              <button
+                onClick={handleCopy}
+                className="inline-flex items-center gap-2 rounded-[8px] border border-[#23252a] bg-[#0f1011] px-3 py-2.5 font-mono text-xs text-[#8a8f98] transition hover:border-[#34343a] hover:text-[#d0d6e0]"
+              >
+                <span className="text-[#5e6ad2]">$</span>
+                <span>{installCmd}</span>
+                {copiedCmd ? <Check className="h-3 w-3 text-[#27a644]" /> : <Copy className="h-3 w-3" />}
+              </button>
+            </div>
+
+            <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[11px] text-[#62666d] lg:justify-start">
+              {['Read-only by default', 'Zero unapproved mutations', 'Hash-chained audit trail', 'Your models · your cluster'].map((t) => (
+                <span key={t} className="inline-flex items-center gap-1.5">
+                  <CheckCircle2 className="h-3 w-3 text-[#27a644]" />
+                  {t}
+                </span>
+              ))}
+            </div>
           </div>
 
-          <h1 className="mt-5 text-[48px] font-semibold leading-[1.03] tracking-[-0.035em] text-[#f7f8f8] sm:text-[68px]">
-            Debug outages in seconds.
-          </h1>
-
-          <p className="mx-auto mt-3 max-w-xl text-[17px] leading-[1.55] text-[#8a8f98]">
-            Fulcrum traces what changed, verifies every telemetry claim, and gates fixes behind human approval.
-          </p>
-
-          {/* One-glance proof strip: who it is, what it does, what it costs */}
-          <div className="mx-auto mt-6 grid max-w-2xl gap-2.5 sm:grid-cols-3">
-            {[
-              { v: 'Seconds', l: 'to a root cause while your team sleeps', c: '#5e6ad2' },
-              { v: '~7%', l: 'of the cost the second time it sees a failure', c: '#27a644' },
-              { v: 'Zero', l: 'changes without a human approving them', c: '#828fff' },
-            ].map((s) => (
-              <div key={s.l} className="linear-inset px-4 py-3 text-left">
-                <div className="text-lg font-semibold" style={{ color: s.c }}>{s.v}</div>
-                <div className="mt-0.5 text-[11px] leading-snug text-[#8a8f98]">{s.l}</div>
-              </div>
-            ))}
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <button
-              onClick={onOpenWizard}
-              className="linear-btn-primary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
-            >
-              <Play className="h-4 w-4" />
-              Guided Setup ({connectedCount} Ready)
-            </button>
-            <button
-              onClick={() => onEnterWorkbench('dashboard')}
-              className="linear-btn-secondary inline-flex items-center gap-2 px-4 py-2.5 text-sm"
-            >
-              Open SRE Chat
-            </button>
-            <button
-              onClick={handleCopy}
-              className="inline-flex items-center gap-2 rounded-[8px] border border-[#23252a] bg-[#0f1011] px-3 py-2.5 font-mono text-xs text-[#8a8f98] transition hover:border-[#34343a] hover:text-[#d0d6e0]"
-            >
-              <span className="text-[#5e6ad2]">$</span>
-              <span>{installCmd}</span>
-              {copiedCmd ? <Check className="h-3 w-3 text-[#27a644]" /> : <Copy className="h-3 w-3" />}
-            </button>
-          </div>
-
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1.5 text-[11px] text-[#62666d]">
-            {['Read-only by default', 'Zero unapproved mutations', 'Hash-chained audit trail', 'Your models · your cluster'].map((t) => (
-              <span key={t} className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="h-3 w-3 text-[#27a644]" />
-                {t}
-              </span>
-            ))}
+          {/* RIGHT: Lory fills the box; hover sheds water-like pixels that follow the mouse */}
+          <div className="lg:col-span-5">
+            <HeroLoryFountain onOpenConnectors={() => onEnterWorkbench('mcp')} />
           </div>
         </section>
 
-        {/* CENTERED INTERACTIVE STAGE: LORY PIXEL MATRIX + LIVE RCA PREVIEW */}
+        {/* LIVE INVESTIGATION PREVIEW (Lory now lives in the hero above) */}
         <section className="mt-10">
           <div className="linear-panel-lg p-5 sm:p-6">
-            <div className="grid items-center gap-6 lg:grid-cols-12">
-              {/* Left: Mouse-tracking + Random-saccade Pixel-Shimmer Lory Mascot */}
-              <div className="lg:col-span-5">
-                <div className="mb-2 flex items-center justify-between text-[11px] text-[#8a8f98]">
-                  <span className="font-mono uppercase tracking-[0.06em]">01 · FEW, BUT FLAWLESS</span>
-                  <span className="inline-flex items-center gap-1 text-[#27a644]">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#27a644]" />
-                    {state?.gemini_configured ? state.gemini_model : 'sentinel active'}
-                  </span>
-                </div>
-                <RunLoreMascotMatrix mood="ready" statusLabel="FULCRUM · SENTINEL ONLINE" />
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-[#8a8f98]">01 · FEW, BUT FLAWLESS</span>
+                <span className="inline-flex items-center gap-1 text-[#27a644]">
+                  <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[#27a644]" />
+                  {state?.gemini_configured ? state.gemini_model : 'sentinel active'}
+                </span>
               </div>
 
-              {/* Right: Interactive Live Investigation Switcher */}
-              <div className="space-y-3 lg:col-span-7">
+              <div className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-1 rounded-[8px] border border-[#23252a] bg-[#010102] p-0.5 text-[11px]">
                     {HERO_SCENARIOS.map((sc, idx) => (

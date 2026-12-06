@@ -35,7 +35,7 @@ const BASE_SPRITE = [
   '.WW...WWWW...WW.',
 ];
 
-const MOOD_PALETTE: Record<
+export const MOOD_PALETTE: Record<
   MascotMood,
   { body: string; outline: string; pupil: string; shimmer: string; badge: string }
 > = {
@@ -69,7 +69,8 @@ const MOOD_PALETTE: Record<
   },
 };
 
-function buildSpriteRows(dx: -1 | 0 | 1, dy: -1 | 0 | 1, blink: boolean): string[] {
+/** Build the 16x15 sprite rows (exported so the hero fountain can emit real Lory pixels). */
+export function buildSpriteRows(dx: -1 | 0 | 1, dy: -1 | 0 | 1, blink: boolean): string[] {
   if (blink) {
     return BASE_SPRITE.map((row, y) => {
       if (y === 4 || y === 7) return 'WBBBBBBBBBBBBBBW';
