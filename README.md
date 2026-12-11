@@ -1,418 +1,149 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.png" />
-  <img src="assets/logo.png" alt="RunLore" width="160" />
-</picture>
-
-# Fulcrum (built on RunLore)
+# Fulcrum
 
 **AI SRE & Change-Aware Control Plane — powered by Google Gemini, Slack/Teams ChatOps, Composio MCP connectors, and human-approved GitHub remediation.**
 
-### 🌐 Live UI Preview → **[fulcrum-sre.vercel.app](https://fulcrum-sre.vercel.app)** · 🗺️ **[Detailed Architecture & Integration Plan](PLAN.md)** · 🏆 **[Challenge Spec](CHALLENGE.md)** · 📖 Upstream Docs → **[runlore.io](https://runlore.io/)**
+### 🌐 Live UI Preview → **[fulcrum-sre.vercel.app](https://fulcrum-sre.vercel.app)** · 🗺️ **[Detailed Plan & Roadmap](PLAN.md)** · 🏆 **[Challenge Spec](CHALLENGE.md)**
 
-[![Docs](https://img.shields.io/badge/docs-runlore.io-14C9A6?logo=readthedocs&logoColor=white)](https://runlore.io/)
-[![CI](https://github.com/Smana/runlore/actions/workflows/ci.yaml/badge.svg)](https://github.com/Smana/runlore/actions/workflows/ci.yaml)
-[![Nightly eval](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FSmana%2Frunlore%2Feval-scorecard%2Fbadge.json)](https://runlore.io/eval)
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Smana/runlore/badge)](https://scorecard.dev/viewer/?uri=github.com/Smana/runlore)
-[![Go Report Card](https://goreportcard.com/badge/github.com/Smana/runlore)](https://goreportcard.com/report/github.com/Smana/runlore)
-[![Go Version](https://img.shields.io/github/go-mod/go-version/Smana/runlore)](go.mod)
-[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/status-active%20development-brightgreen)](https://runlore.io/docs/concepts/design/)
+[![Live Demo](https://img.shields.io/badge/demo-fulcrum--sre.vercel.app-6366f1?style=flat-square)](https://fulcrum-sre.vercel.app)
+[![Model](https://img.shields.io/badge/Gemini-2.5%20Flash-4285F4?style=flat-square&logo=google&logoColor=white)](https://ai.google.dev/gemini-api/docs)
+[![Backend](https://img.shields.io/badge/backend-Go-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
+[![Frontend](https://img.shields.io/badge/frontend-React%20%2B%20Vite-61DAFB?style=flat-square&logo=react&logoColor=black)](ui/package.json)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg?style=flat-square)](LICENSE)
 
 </div>
 
 ---
 
-RunLore is an open-source SRE agent that investigates any incident — *what changed? what's wrong?*
-— and posts a confidence-scored root cause to chat (Slack, Matrix…). It is **read-only by default**:
-it reads your cluster, metrics, logs, and network flows — its only writes go to Git, via reviewed PRs.
+On-call engineers switch between dashboards, logs, traces, metrics, and runbooks while alert storms obscure the original fault. **Fulcrum** correlates failing services with recent deployments, Git diffs, metrics, and logs using **Google Gemini (`gemini-2.5-flash`)**, verifies every root-cause claim against real tool output, delivers interactive findings to **Slack** and **Microsoft Teams**, and keeps a **human explicitly in charge** of every system change and **GitHub Pull Request**.
 
-What sets it apart: it learns **your** platform. Every investigation opens a PR in a Git repo you
-own; a human merges it, building a knowledge base of your incidents and context. The same pattern
-next time gets an instant answer — no fresh investigation.
+---
 
-**Learns your platform · single Go binary · runs in your cluster · on your models.**
-
-## See it in action
-
-The same incident, twice — and the second time is the whole point. Shown here in Slack; Matrix
-delivers the same findings.
-
-**First time — a full investigation.** **6 model calls, 79,471 tokens.** A verdict-first card: the
-actionability call, a confidence-scored root cause with the evidence behind it, and suggested next
-steps it will *not* apply for you.
-
-<div align="center">
-<img src="assets/slack-notification.png" alt="RunLore Slack notification — a verdict-first card headed 'CheckoutUiUnavailable — demo/orders-api-allow-payments-only': Action required, High confidence 80%, the cause traced to a CiliumNetworkPolicy that still denies checkout-ui to orders-api traffic and so fails the readiness probe, read-only suggested next steps naming the exact ingress rule to add, a What changed line and a Recurrence count, a footer of 6 model calls and 69,868 in / 9,603 out tokens, feedback buttons, and a link to the knowledge-base pull request it opened" width="760" />
-</div>
-
-**Next time — an instant recall. 2 model calls, 5,860 tokens: about 7% of the cost, in seconds.**
-Once you merge the entry, the same failure — even under a *different, generic alert* — is answered
-straight from your knowledge base: no investigation, no second PR, and it cites the entry so you can
-check it.
-
-<div align="center">
-<img src="assets/recall-notification.png" alt="RunLore Slack notification showing an instant recall: a lightning-bolt Instant recall banner reading 'answered from your knowledge base, no investigation was run', the known cause carried over from the merged entry — a CiliumNetworkPolicy still denying checkout-ui to orders-api traffic — Medium confidence 55% after the verify pass re-checked it, an open question asking a human to confirm the recall still applies, a link to the entry, and a cost footer showing 2 model calls and 3,139 in / 2,721 out tokens" width="760" />
-</div>
-
-<details>
-<summary><b>What's in those cards, in full</b></summary>
-
-Both cards are that one incident on a live cluster, so the cost is a matched pair — 5,860 tokens
-recalled against 79,471 investigated.
-
-**On the investigation.** The actionability call is one of *no action / suggested / required /
-inconclusive*. Alert metadata, recurrence and a link to the knowledge-base PR appear alongside when
-the incident carries them. With the Slack notifier's **bot token**, the full analysis lands as a
-threaded reply — open questions, data gaps and ruled-out hypotheses. The footer shows the real cost:
-model calls and tokens.
-
-**On the recall.** As shipped it is **two** model calls — the LLM reranker that picks the entry, then
-the adversarial verify pass — against the **6** the full investigation took. A recall is *re-checked,
-not replayed*: the verify pass is why the recalled card reads 55% where the stored entry says 80%,
-and it falls through to a full investigation if it cannot confirm the entry. Once the entry has a
-track record its resolve rate is shown alongside, and that record weighs whether recall is trusted
-enough to fire at all.
-
-</details>
-
-## ⚡ Try it in one minute — no cluster, no keys
-
-> [!TIP]
-> **Interactive SRE Workbench UI (Slack + OKF PRs + Gemini + Baseline Eval):** Run `./hack/workbench-demo.sh` (or `.\hack\workbench-demo.ps1` on Windows) to launch the React + Go workbench on `http://127.0.0.1:8080`. See [`CHALLENGE.md`](CHALLENGE.md) for the full problem framing, Gemini architecture, fault-injection suite, and evaluation workflow.
-
-Before you wire up anything, watch RunLore investigate a real incident and reach a real root cause —
-no Kubernetes, no LLM key, no network. You only need Go:
-
-```bash
-hack/demo.sh
-```
-
-It replays a transcript recorded once against a live model through the **real investigation loop**:
-the same ReAct tool calls, verify pass, and verdict-card renderer that run in production, over fake
-(but realistic) evidence. [What it prints ↓](#what-the-demo-prints)
-
-## How it works
+## How Fulcrum Works
 
 ```mermaid
 flowchart LR
-    A["Incident<br/>any alert · event"] -->|"trigger policy<br/>(prod · critical · ns…)"| B
-    subgraph B["🔎 Investigate"]
+    A["Incident Trigger<br/>Alertmanager · Grafana · Watchdog · API"] -->|"trigger policy"| B
+    subgraph B["🔎 Gemini 2.5 Flash ReAct + Adversarial Verify"]
       direction TB
-      W["what changed?<br/>deploys · infra · certs · scaling<br/>(GitOps → exact Git diff)"]
-      C["what's wrong?<br/>saturation · network · nodes · deps"]
+      W["What changed?<br/>deploys · config · Git diffs"]
+      C["What's wrong?<br/>metrics · logs · container/pod status · network"]
     end
-    B --> R["🎯 Root cause<br/>+ confidence + evidence"]
-    R --> D["💬 Chat<br/>(Slack · Matrix…)<br/>findings + suggested fix"]
-    R -. learn .-> K[("📚 GitHub PR<br/>draft entry in your KB")]
+    B --> R["🎯 Verified Root Cause<br/>confidence · Traced/Total evidence"]
+    R --> D["💬 ChatOps & Control Plane<br/>Slack Block Kit · Teams · Fulcrum Dashboard"]
+    D -->|"explicit human Approve"| G["🛡️ Guarded Remediation & GitHub PR<br/>Dry-Run -> Execute -> Verify HTTP 200"]
+    R -. curate .-> K[("📚 OKF Knowledge Base PR<br/>human-reviewed markdown")]
     K -. instant recall .-> B
 ```
 
-1. **An event fires** — a pluggable *source* triggers RunLore: an Alertmanager webhook, a GitOps failure event, or any adapter you register.
-2. **RunLore investigates** — it reads your cluster, metrics, logs, and network flows.
-3. **Findings land in chat** — ranked root causes with confidence, the evidence trail, and suggested next steps, delivered through a pluggable *notifier* (Slack, Matrix, a generic webhook…).
-4. **A PR opens in your KB repo** — RunLore drafts what it found as a knowledge-base entry.
-5. **A human reviews and merges** — after adding resolution context, the PR is merged.
-   That entry is indexed: the same incident next time gets an instant answer, no re-investigation.
+1. **Incident arrives** — triggered from Alertmanager, Grafana, PagerDuty, an application health watchdog, or the Workbench UI (`POST /api/incidents/trigger`).
+2. **Gemini investigates (`LoopInvestigator`)** — correlates Git/deployment changes (`what_changed`) with logs, metrics, pod/container state, and network drops inside `<untrusted_data>` boundaries with server-side secret redaction.
+3. **Adversarial verification (`verifyFindings`)** — re-checks every claim against raw tool transcripts, computes an **Evidence Grounding** ratio (`Traced / Total`), separates verified evidence from open gaps, and downgrades unverified claims.
+4. **ChatOps + Dashboard review** — posts interactive Block Kit cards to **Slack** (`Approve` / `Reject`, `👍/👎`, `🔕` silence, `@fulcrum` thread capture), Adaptive Cards to **Microsoft Teams**, and live SSE updates + Auto-Postmortems to the **Fulcrum Dashboard**.
+5. **Human-gated remediation & GitHub PR** — proposed actions (`revert_pr`, `suspend`, `reconcile`) run a **Dry-Run Preview** first and execute **only after explicit human approval**, recording every decision in a SHA-256 hash-chained audit trail.
+6. **Compounding Knowledge Base (OKF)** — novel verified findings open a threat-screened Knowledge Base PR (`threatcheck` + `kbvalidate`); once merged, recurring incidents hit **Instant Recall** in seconds at a fraction of the token cost.
 
-> 📐 **Detailed architecture:** [`docs/architecture/runlore-architecture.md`](https://runlore.io/docs/concepts/architecture/) — the full component diagram (the flow above is the summary).
+---
 
-## 📚 The learning loop
+## Key Features & Contributions
 
-```mermaid
-flowchart LR
-    R["🔎 Retrieve<br/>recall a past answer"] --> C["🧪 Capture<br/>record what happened"]
-    C --> U["📝 Curate<br/>write the entry (PR)"]
-    U --> P["♻️ Compound<br/>merged note re-indexed"]
-    P --> R
-    classDef s fill:#eef,stroke:#557,stroke-width:1px,color:#113;
-    class R,C,U,P s;
+| Area | What Fulcrum Delivers | Source |
+| :--- | :--- | :--- |
+| **Control Plane UI** | Linear-inspired dark UI, animated pixel-grid **Lory** mascot, dual-row infinite logo marquee, 6-step Onboarding Wizard, Incident Workbench, Slack Block Kit mirror, OKF PR viewer, and Auto-Postmortem panel | [`ui/src/`](ui/src/) |
+| **35 MCP Connectors + Composio v3.1** | Interactive connector catalog across Cloud (GCP, AWS, Azure), Monitoring (Prometheus, Grafana, Datadog, Sentry, Splunk, Elastic), Git (GitHub, GitLab), Incident & Chat (Slack, Teams, PagerDuty, OpsGenie, Jira) with Composio v3.1 OAuth | [`internal/uiapi/mcp.go`](internal/uiapi/mcp.go), [`internal/uiapi/composio.go`](internal/uiapi/composio.go) |
+| **Gemini 2.5 Flash Engine** | Streaming `:streamGenerateContent?alt=sse` client, native `functionCall` / `functionResponse` loops, `thoughtSignature` preservation, and bounded HTTP `429` / `5xx` retries with backoff | [`internal/model/gemini/gemini.go`](internal/model/gemini/gemini.go), [`internal/model/clientcore/stream.go`](internal/model/clientcore/stream.go) |
+| **Workbench REST + SSE API** | Live `/api/events` SSE streaming, `/api/incidents/trigger`, diagnosis confirm/correct/reject, action dry-run/approve/reject, Slack simulation & live webhook delivery, and KB PR merge/close | [`internal/uiapi/`](internal/uiapi/) |
+| **Interactive Slack Bot Engine** | Block Kit renderer, `chat.postMessage` threaded replies, HMAC-verified `POST /slack/interactions`, and `app_mention` thread capture via `POST /slack/events` | [`internal/notify/slack.go`](internal/notify/slack.go), [`internal/slackcard/slackcard.go`](internal/slackcard/slackcard.go), [`internal/server/server.go`](internal/server/server.go) |
+| **GitHub PR & Revert Clients** | Automated Knowledge Base PR creation (`OpenPR`) and **Draft Revert PR** generation (`RevertForge`) against GitHub & GitLab repositories | [`internal/forge/github/github.go`](internal/forge/github/github.go), [`internal/forge/github/revert.go`](internal/forge/github/revert.go) |
+| **12-Scenario Eval & Baseline** | Reproducible fault-injection suite comparing Fulcrum + Gemini side-by-side against a single raw-log Gemini prompt baseline (accuracy, grounding ratio, latency, tokens, USD cost) | [`internal/uiapi/scenarios.go`](internal/uiapi/scenarios.go), [`internal/uiapi/eval_baseline.go`](internal/uiapi/eval_baseline.go) |
+
+---
+
+## Detailed Integration Plan
+
+Fulcrum's full engineering plan for the **Docker E-Commerce Demo + Slack + Microsoft Teams + GitHub Local Fix** workflow is documented in **[`PLAN.md`](PLAN.md)**:
+
+1. **Interactive Slack Bot on Workbench (`api.slack.com/apps`)** — Immediate live Block Kit delivery via `SLACK_WEBHOOK_URL`, upgrading to full Bot Token (`SLACK_BOT_TOKEN` + `SLACK_SIGNING_SECRET` + `SLACK_CHANNEL`) with `POST /slack/interactions` (`Approve`/`Reject`, `👍/👎`, `🔕`) and `POST /slack/events` (`@fulcrum` thread capture).
+2. **Microsoft Teams Notifications** — Teams Workflow Adaptive Cards (`TEAMS_WEBHOOK_URL`) delivering severity, grounded root cause, and one-click links straight into the Fulcrum Dashboard for human dry-run and approval.
+3. **Docker E-Commerce Fault-Injection Demo** — Multi-container local e-commerce stack (`storefront`, `checkout-api`, `postgres`/`redis`) with an HTTP health watchdog, read-only `docker_ps` / `docker_logs` / `docker_inspect` tools, and reproducible fault scripts triggering Slack + Teams alerts on downtime.
+4. **GitHub PR Correlation for Local Fixes** — Wiring `GITHUB_TOKEN` + `GITHUB_REPO` into `LiveForge` so approving a fix both opens a real **GitHub Revert/Fix PR** and applies the revert locally (`git revert` + `docker compose up -d`) to restore HTTP `200`.
+
+---
+
+## Supported Integrations
+
+| Category | Supported Platforms |
+| :--- | :--- |
+| **LLM** | Google Gemini (`gemini-2.5-flash`), Anthropic, OpenAI-compatible (vLLM, Ollama, OpenRouter) |
+| **ChatOps & Notifiers** | Slack (Incoming Webhook & Interactive Bot), Microsoft Teams, Matrix, Generic JSON / Templated Webhooks |
+| **Git & Forges** | GitHub (App & PAT PRs / Draft Revert PRs), GitLab, Flux, Argo CD |
+| **Observability & Cloud** | Prometheus, VictoriaMetrics, VictoriaLogs, Loki, Elasticsearch, OpenSearch, Cilium Hubble, GCP Cloud Audit/Firewall, AWS CloudTrail/VPC Flow Logs, Kubernetes (`client-go`) |
+| **Alerting & ITSM** | Alertmanager, Grafana Alerting, PagerDuty, OpsGenie, incident.io, Jira, Confluence, Linear |
+| **Extensibility** | Built-in MCP client & server + Composio v3.1 managed OAuth |
+
+---
+
+## Quickstart (Run Locally)
+
+### Prerequisites
+- **Go 1.26+**
+- **Node.js 20+ / npm 10+**
+- Optional: `GEMINI_API_KEY` (enables live `gemini-2.5-flash`; without it, Fulcrum runs in deterministic `offline_replay` mode)
+- Optional: `SLACK_WEBHOOK_URL` (delivers live Slack Block Kit cards to your channel)
+- Optional: `COMPOSIO_API_KEY` (enables live Composio v3.1 OAuth flows in the Connectors page)
+
+### Build & Start Workbench
+
+**Windows (PowerShell):**
+```powershell
+# 1. Build the React UI bundle
+cd ui
+npm install
+npm run build
+cd ..
+
+# 2. Build the Go binary
+go build -o fulcrum.exe ./cmd/lore
+
+# 3. Configure optional live keys (server-side memory only)
+$env:GEMINI_API_KEY = "your-gemini-api-key"
+$env:SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/..." # optional
+
+# 4. Launch Fulcrum Workbench on http://127.0.0.1:8080
+.\fulcrum.exe workbench -addr 127.0.0.1:8080 -ui-dir ui/dist
 ```
 
-The autonomous *alert → RCA → chat* loop is a commodity. What isn't: a knowledge base that
-**compounds in a catalog you own**. Every merged PR becomes a searchable entry — plain markdown in a
-Git repo you control, PR-reviewed, with full provenance. Knowledge that consistently resolves
-incidents gains trust; knowledge that keeps failing decays.
-
-Starting from empty is optional — and in the `standard` Helm profile you don't. The
-[knowledge commons](https://github.com/Smana/runlore-kb-commons) is a shared bundle of generic
-playbooks mounted as a second, read-only catalog root, so `kb_search` is useful on day one; it
-ships on in `standard` and `full`, off in `minimal` and the chart defaults. Your own entries win ties, and the
-curator never writes there — it is a floor, not a substitute for knowledge from your own
-incidents, and commons entries never fire instant recall.
-
-An instant recall is never a blind cache hit — three gates stand in front of it: the entry must
-**structurally match** the incident (same workload/resource, retrieval score above a floor), it must
-**win by a clear margin** over the runner-up entry (ambiguous matches fall through to a full
-investigation), and its confidence is **weighted by its real-world track record** — an entry that
-keeps resolving incidents gains trust, one that keeps failing decays toward re-investigation.
-Even then, the recalled finding goes through the same adversarial verify pass as a fresh one — and if
-that pass can't run (e.g. a model outage), recall fails closed and falls through to a full
-investigation rather than serving the answer unreviewed. That trade isn't free: you pay the
-reranker's call, the failed verify call, and *then* a full ReAct loop, and it lands exactly when
-the verify endpoint is already unhealthy — worth knowing ahead of an incident, not during one. The
-shipped eval suite includes a poisoned-entry scenario proving a bad entry is rejected at recall time.
-
-Every drafted or imported KB entry is also screened deterministically for prompt-injection patterns
-(`threatcheck`, gating `ready-to-merge`), operators can turn chat thread replies in Slack or Matrix
-directly into KB notes, and external tools can query the live catalog over HTTP or via `lore kb resolve`.
-
-→ **[How the learning loop works](https://runlore.io/docs/concepts/learning-loop/)** · **[Reviewing & approving knowledge](https://runlore.io/docs/concepts/reviewing-knowledge/)**
-
-> [!NOTE]
-> **What about "PR fatigue"?**
->
-> The question comes up fast: if a team had no time to document incidents yesterday, who reviews
-> AI-drafted PRs tomorrow? That's the bet, and it is a deliberate one — the review is what separates a
-> memory you own from a dump of LLM output.
->
-> **The volume is bounded by design.** A known incident produces **no PR at all** (it is served from
-> the catalog — recalled findings are never curated); a duplicate is dropped; an incident that already
-> has an open PR gets a **comment on it** rather than a new one. Only a **novel, verified** finding
-> above `forge.min_confidence` (0.75), carrying evidence *and* a change-ref or a suggested action,
-> ever becomes a PR.
->
-> **And nothing says you review by hand.** Keep an agent in the loop during the diagnosis itself: have
-> it cross-check RunLore's draft against what you found while resolving the incident, and enrich it
-> with your context. You keep the *decision* — not the line-by-line reading.
->
-> **Optionally, put an agent on the queue.** The [kb-steward skill](https://runlore.io/docs/reference/kb-steward/) triages open KB
-> PRs from your terminal — quality and duplicate check per PR, a merge / refine / close call with the
-> concrete fix, and a pointer at the volume levers (`forge.skip_verdicts`, `min_confidence`,
-> `dup_score`) when the queue is systematically noisy. It
-> recommends; you merge. Install is two commands, no binary:
->
-> ```
-> /plugin marketplace add Smana/runlore
-> /plugin install kb-steward@runlore
-> ```
-
-## 🔌 Supported integrations
-
-Every backend is pluggable behind an interface — **wire what you run; an unset source just disables
-its tool.** GitOps (Flux / Argo CD) anchors the *what-changed* spine; everything else is optional and
-additive. Full setup detail in **[Data sources](https://runlore.io/docs/concepts/data-sources/)**.
-
-| Category | Supported | Config |
-|---|---|---|
-| **GitOps** — *what changed* | Flux · Argo CD | `gitops.engine` |
-| **Metrics** | [Prometheus / VictoriaMetrics](https://runlore.io/docs/integrations/data-sources/prometheus/) *(PromQL)* | `metrics.url` |
-| **Logs** | [VictoriaLogs](https://runlore.io/docs/integrations/data-sources/victorialogs/) · [Loki](https://runlore.io/docs/integrations/data-sources/loki/) · [Elasticsearch](https://runlore.io/docs/integrations/data-sources/elasticsearch/) · [OpenSearch](https://runlore.io/docs/integrations/data-sources/opensearch/) | `logs.url` |
-| **Network flows** | [Cilium Hubble](https://runlore.io/docs/integrations/data-sources/hubble/) · [AWS VPC Flow Logs](https://runlore.io/docs/integrations/data-sources/aws-vpc-flow-logs/) · [GCP Firewall Logs](https://runlore.io/docs/integrations/data-sources/gcp-firewall-logs/) | `network.provider` |
-| **Cloud** | [AWS](https://runlore.io/docs/integrations/data-sources/aws-cloud/) *(CloudTrail + EC2 / ASG / EKS)* · [GCP](https://runlore.io/docs/integrations/data-sources/gcp-cloud/) *(Cloud Audit Logs + GKE / MIG / Compute; starts on live GKE, lens responses unobserved)* | `cloud.provider` |
-| **Kubernetes** | [Kubernetes](https://runlore.io/docs/integrations/data-sources/kubernetes/) *(client-go — pod status, events, specs, controller & pod logs)* | *(in-cluster)* |
-| **Source repos** | [Source repos](https://runlore.io/docs/integrations/data-sources/source-repos/) *(code diffs behind manifest image bumps)* | `source_repos.*` |
-| **LLM** | [Anthropic](https://runlore.io/docs/integrations/llm/anthropic/) · [Google Gemini](https://runlore.io/docs/integrations/llm/gemini/) · [OpenAI-compatible](https://runlore.io/docs/integrations/llm/openai-compatible/) *(vLLM, Ollama, OpenRouter…)* | `model.provider` |
-| **Decision model** | Optional smaller/faster "System One" model for recall reranking and dedup | `decision_model.*` |
-| **Triggers** *(sources)* | [Alertmanager](https://runlore.io/docs/integrations/triggers/alertmanager/) · [GitOps failures](https://runlore.io/docs/integrations/triggers/gitops/) · [PagerDuty](https://runlore.io/docs/integrations/triggers/pagerduty/) · [Grafana Alerting](https://runlore.io/docs/integrations/triggers/grafana/) · [Custom webhook](https://runlore.io/docs/integrations/triggers/custom-webhook/) | `sources.*` |
-| **Notifiers** | [Slack](https://runlore.io/docs/integrations/notifications/slack/) *(threaded summary, feedback buttons, silence, thread Q&A & reply-to-KB)* · [Matrix](https://runlore.io/docs/integrations/notifications/matrix/) *(reactions, silence, thread Q&A & reply-to-KB)* · [Webhook](https://runlore.io/docs/integrations/notifications/webhook/) · [Templated](https://runlore.io/docs/integrations/notifications/templated/) | `notify.*` |
-| **Knowledge base** *(git forge)* | [GitHub](https://runlore.io/docs/integrations/forge/github/) *(App auth)* · [GitLab](https://runlore.io/docs/integrations/forge/gitlab/) *(access token)* | `forge.*` |
-| **Remediation handoff** | Optional external factory client for task handoff and post-soak verification | `factory.*` |
-| **MCP** | [MCP server & client](https://runlore.io/docs/integrations/data-sources/mcp/) — expose your KB via `lore mcp`, or wire external MCP tool servers into investigations (allowlist-gated) | `mcp.*` |
-
-## No native integration? Point RunLore at any MCP server
-
-RunLore ships a **narrow, deliberate native tool set** — cluster, metrics, logs, network flows,
-GitOps history, cloud control plane, knowledge search. It does not try to match the
-[56 built-in toolsets](https://holmesgpt.dev/latest/data-sources/builtin-toolsets/) of the
-largest OSS agent, and it shouldn't.
-
-Instead it ships an **MCP client**: point it at any Model Context Protocol server (`mcp.servers`
-in the config) and those tools join the investigation loop, governed by the same allowlist and
-the same read-only posture as everything else. Whatever your stack has that RunLore doesn't
-ship natively, MCP closes the gap.
-
-RunLore is also an MCP **server** — `lore mcp` exposes what-changed and knowledge-base search
-to Claude Code, HolmesGPT, or any other MCP client.
-
-→ [MCP configuration](https://runlore.io/docs/configuration/mcp/)
-
-## What the demo prints
-
-[`hack/demo.sh`](#-try-it-in-one-minute--no-cluster-no-keys) builds the binary and replays the
-recorded transcript through the real investigation loop:
-
-```text
-== RunLore demo: investigating "harbor-chart-bump" (recorded model turns, fake providers, no cluster) ==
-   model turns recorded 2026-08-02T07:48:52Z with openai/glm-4.5-air
-
-incident: HarborProbeFailure (critical, prod, namespace apps): harbor-core readiness probes
-are failing and the Service is returning 503s.
-
-→ what_changed()
-  flux Kustomization/apps aaa111..bbb222 --- apps/harbor/values.yaml - tag: 1.14.2 + tag: 1.15.0 …
-→ query_metrics()
-  up{job="harbor-core"} = 0 kube_pod_container_status_restarts_total{pod="harbor-db-0"} = 7
-→ query_logs()
-  harbor-db-0 FATAL: could not obtain migration lock; another migration is in progress …
-
-== submit_findings ==
-*Investigation* — confidence 90%
-🔥 Verdict: Action required
-Resource: Deployment apps/harbor-core
-1. *Database migration deadlock preventing harbor-db pod from starting, causing harbor-core
-   connection failures* (90%)
-   • harbor-db-0 FATAL: could not obtain migration lock; another migration is in progress
-   • Chart bump to 1.15.0 enabled DB schema migrations
-   → suggested: Investigate and resolve the migration deadlock in harbor-db pod, then restart
-     the database to clear the lock (reversible)
-```
-
-That is a genuine root cause, not canned copy — recorded once against a live model, replayed
-forever with zero key and zero network. Wiring a cluster below gets you this over live evidence,
-with chat and knowledge-base write-back. Curious about the filter that decides what gets
-investigated in the first place? `hack/demo-trigger-policy.sh` fires mocked Alertmanager alerts
-through the trigger policy. To exercise every feature end-to-end on a throwaway cluster,
-`hack/e2e-k3d.sh` spins one up with [k3d](https://k3d.io/).
-
-**Ran it? Tell me where it would have been wrong.** Whether that verdict matches a failure you
-have actually had — and where it would have missed on *your* platform — is the single most useful
-thing you can send, and that includes deciding RunLore isn't for you. A
-[discussion](https://github.com/Smana/runlore/discussions) is enough; no deployment required.
-
-## Who it's for
-
-**SRE and platform teams** who want their incident knowledge **portable and self-hosted** (no
-lock-in, your models, your data), and would rather an agent say *"I don't know"* than guess. It
-shines if you run **GitOps** (Flux/Argo CD) — RunLore turns *"what changed?"* into an exact Git diff
-(and, with an opt-in source-repo allowlist, into the offending commit inside an image bump) — but
-GitOps isn't required: every data source is pluggable, and an unset one simply disables its tool.
-
-> **The autonomy ladder.** Teams that want more than the read-only default can climb `suggest` →
-> `approve`: even at the top supported rung RunLore only executes *reversible* GitOps operations after
-> an **explicit human approval** — a human stays in the loop at every step
-> (see [Project status](#project-status--stability)).
-
-## 🚀 Getting started (production install)
-
-Ready to point it at real incidents? RunLore runs in your Kubernetes cluster as a single Go binary,
-deployed via Helm. Before installing, you need:
-
-- **Data sources** — at least one wired source (each is pluggable, an unset one just disables its tool); for the *what-changed* anchor, a cluster running Flux or Argo CD, plus optionally Prometheus/VictoriaMetrics, VictoriaLogs, Hubble for richer signals
-- **An LLM** — any OpenAI-compatible endpoint, Anthropic, or Gemini (in-cluster or external)
-- **A knowledge-base repo** — a private GitHub repo + a scoped GitHub App; this is where RunLore commits what it learns
-- **A notification destination** — a pluggable notifier: Slack, Matrix, a generic outgoing webhook, or your own
-
-Wire your credentials into a Kubernetes `Secret`, point the chart at them via a `values.yaml`
-(GitOps engine, LLM endpoint, KB repo, notification), and install:
-
+**Linux / macOS:**
 ```bash
-helm install runlore oci://ghcr.io/smana/charts/runlore -n runlore --create-namespace -f values.yaml
+cd ui && npm install && npm run build && cd ..
+go build -o fulcrum ./cmd/lore
+export GEMINI_API_KEY="your-gemini-api-key"
+./fulcrum workbench -addr 127.0.0.1:8080 -ui-dir ui/dist
 ```
 
-> The chart is an **OCI artifact on GHCR** — no `git clone`, no `helm repo add`. It is published and
-> cosign-signed on every release; pin a version with `--version X.Y.Z`. Don't write `values.yaml` from
-> scratch — the chart ships three profiles:
-> [`values-minimal.yaml`](deploy/helm/runlore/values-minimal.yaml) (investigate + notify, ~15 lines),
-> [`values-standard.yaml`](deploy/helm/runlore/values-standard.yaml) (adds the knowledge catalog,
-> curation, metrics + logs), and
-> [`values-full.yaml`](deploy/helm/runlore/values-full.yaml) (adds HA, persistence, NetworkPolicy, the
-> action ladder).
-> Working from a clone (dev alternative):
-> `helm install runlore deploy/helm/runlore -n runlore --create-namespace -f values.yaml`.
+Or use the helper scripts [`hack/workbench-demo.ps1`](hack/workbench-demo.ps1) / [`hack/workbench-demo.sh`](hack/workbench-demo.sh).
 
-Then point a source at RunLore — for example, route your Alertmanager alerts to
-`http://runlore.runlore.svc:8080/webhook/alertmanager` — and it starts investigating immediately.
+### Run Verification & Baseline Evaluation
+```powershell
+# Go backend tests (UI API, Gemini client, safety gates)
+go test ./internal/uiapi/... ./internal/model/gemini/...
 
-**→ [Full getting-started guide](https://runlore.io/docs/getting-started/)** — KB repo setup, GitHub App,
-credentials, complete `values.yaml` reference, data sources, and verification steps.
+# 12-scenario comparison vs single-prompt Gemini baseline
+.\hack\eval-compare.ps1          # Live Gemini if GEMINI_API_KEY is set
+.\hack\eval-compare.ps1 -Offline # Deterministic offline replay
+```
 
-## Why RunLore
+---
 
-| | What it is | What RunLore adds |
-|---|---|---|
-| [**k8sgpt**](https://github.com/k8sgpt-ai/k8sgpt) | A *detector* — analyzers + LLM explanation | An investigation loop, cross-signal correlation, real Git diffs, and learning |
-| [**HolmesGPT**](https://github.com/HolmesGPT/holmesgpt) | The strongest OSS investigation agent | Relies on *your* hand-curated runbooks (it doesn't learn); RunLore is what-changed-first and self-improving |
-| [**kagent**](https://github.com/kagent-dev/kagent) | A generic in-cluster agent *framework* | A focused, opinionated SRE agent (RunLore can run *on* kagent later) |
+## Security & Safety Posture
 
-RunLore is **GitOps-engine-agnostic** (Flux + Argo CD), **metrics-backend-agnostic**
-(VictoriaMetrics + Prometheus), with pluggable logs and CNI-agnostic network signals. Change-aware RCA
-isn't unique — commercial tools (Komodor, Anyshift) diff changes too ([prior art](https://runlore.io/docs/concepts/prior-art/)).
-The wedge is the **combination the open tools don't have**: that signal feeding an **open, portable
-catalog you own** — [OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog)-compatible
-markdown, not a proprietary store; as far as we know RunLore is the **first agent that *produces*
-OKF entries from its own investigations** — from an agent that's **honest about the sub-50% reality**:
+- **Server-Side Credentials Only:** API keys and webhook URLs stay exclusively in Go server memory / environment variables—never bundled into `ui/dist` or exposed to the browser.
+- **Secret Redaction & Prompt-Injection Defense:** Telemetry is scrubbed by [`internal/redact`](internal/redact/) and wrapped in `<untrusted_data>` tags before reaching Gemini; drafted KB entries are gated by [`internal/threatcheck`](internal/threatcheck/).
+- **Fail-Closed Human Approval:** Diagnoses remain hypotheses until confirmed by an engineer, and remediations require explicit **Approve** after inspecting a **Dry-Run Preview**.
 
-- `unresolved` is a first-class answer;
-- an adversarial *verify* pass can only ever *lower* a finding's confidence, never raise it;
-- every claim is checked by a shipped eval harness, and the nightly results are
-  [published — pass, fail, model, and cost included](https://runlore.io/eval).
-
-## Project status & stability
-
-RunLore is **pre-1.0 and under active development** — interfaces and config may shift
-between commits. It's usable today, but "stable" means different things across the surface:
-
-- **The supported golden path is eval-tested and stable.** That's **Flux** +
-  **VictoriaMetrics / Prometheus** + an **Anthropic or OpenAI-compatible** model + a **chat
-  notifier** (Slack in the eval) + **GitHub** for the knowledge base. This is the path the
-  [nightly eval](CONTRIBUTING.md#nightly-eval-ci) and the [k3d e2e suite](CONTRIBUTING.md#end-to-end-on-k3d-or-kind)
-  exercise — run it with confidence.
-- **Argo CD is now end-to-end tested**, alongside Flux — including the **`approve` rung**: the k3d
-  suite reconfigures to the `argocd` engine, drives an `Application Degraded` failure through a full
-  investigation, then human-approves a **pause-auto-sync** action that executes reversibly (the prior
-  `syncPolicy.automated` is preserved for resume). Both engines share the same reversible-only,
-  allowlisted action envelope.
-- **Functional but less exercised:** **Loki**, **Elasticsearch**, and **OpenSearch** log backends;
-  **GitLab** as a KB forge; **Grafana Alerting**, **PagerDuty**, and **custom webhook** trigger
-  sources; **Matrix** and **templated** notifiers; **Gemini**; cloud integrations (AWS / GCP); and
-  network flow providers (Hubble / AWS VPC Flow Logs / GCP Firewall Logs). They work and are
-  unit-tested, but see less real-world mileage — expect rougher edges and please file issues.
-- **The `auto` autonomy rung is experimental, frozen, and not recommended on real
-  clusters.** The supported posture is **read-only → suggest → approve**: RunLore reads
-  and recommends, a human reviews and merges. Hands-off `auto` remains on the roadmap,
-  off by default, and should not be pointed at production.
-
-If you stay on the golden path with a human in the approval loop, you're on the surface
-we test hardest.
-
-## Who maintains this
-
-**One person, today.** RunLore is written and maintained by [@Smana](https://github.com/Smana).
-That is the honest answer to the question you should be asking before you run an agent next to
-your production cluster, so here is what it does and doesn't mean.
-
-**What it means.** There is no support rotation and no SLA. Issues get answered as fast as one
-person with a day job can answer them. A bus-factor of one is a real risk and no amount of test
-coverage retires it.
-
-**What it doesn't mean.** If RunLore stopped being maintained tomorrow, you would lose the
-agent — not what it learned. That is deliberate, and it is the whole reason the knowledge base
-is shaped the way it is:
-
-- Your catalog is **plain [OKF](https://github.com/GoogleCloudPlatform/knowledge-catalog)
-  markdown in a Git repo you already own**. Not a database, not a proprietary format, not
-  hosted here. It stays greppable and readable by whatever you use next.
-- There is **no hosted component** and no account. Nothing switches off remotely.
-- It's **Apache-2.0**, a single Go binary, with a published Helm chart. Fork it and carry on.
-
-So the worst case is that you stop getting new features and keep everything you built. That
-trade is the point — the same reason the catalog is portable is the reason abandonment isn't
-fatal.
-
-**Reducing the risk.** The fastest way to widen the bus factor is people running RunLore and
-saying where it breaks. If you're using it, [`ADOPTERS.md`](ADOPTERS.md) or a
-[discussion](https://github.com/Smana/runlore/discussions) helps — anonymously is fine. If you
-want to go further, [`CONTRIBUTING.md`](CONTRIBUTING.md) has the setup, and the
-[roadmap](ROADMAP.md) says what's next and what's deliberately out of scope.
-
-## Docs
-
-📐 [Design](https://runlore.io/docs/concepts/design/) · 📚 [Learning loop](https://runlore.io/docs/concepts/learning-loop/) · ✅ [Reviewing knowledge](https://runlore.io/docs/concepts/reviewing-knowledge/) · 🧑‍🔧 [KB steward skill](https://runlore.io/docs/reference/kb-steward/) · 🚀 [Getting started](https://runlore.io/docs/getting-started/) · 🧪 [Worked example](https://runlore.io/docs/reference/examples/harbor-registry-down/) ·
-🔌 [Data sources](https://runlore.io/docs/concepts/data-sources/) · ⚙️ [Configuration](https://runlore.io/docs/configuration/configuration/) · 🔗 [MCP — server & client](https://runlore.io/docs/configuration/mcp/) · 📊 [Observability](https://runlore.io/docs/operations/observability/) · 🩺 [Troubleshooting](https://runlore.io/docs/operations/troubleshooting/) ·
-🔒 [Security model](https://runlore.io/docs/security/security-model/) · 🛡 [LLM security architecture](https://runlore.io/docs/security/security-architecture/) · ⬆️ [Upgrade & uninstall](https://runlore.io/docs/operations/upgrade-uninstall/) · 🧭 [Prior art](https://runlore.io/docs/concepts/prior-art/) · 📊 [Benchmarking models](https://runlore.io/docs/reference/benchmarking/) · 🧮 [Nightly eval scorecard](https://runlore.io/eval) · 🗺 [Roadmap](ROADMAP.md) · 🛠 [Contributing](CONTRIBUTING.md)
-
-## Who's using RunLore
-
-Teams running RunLore in production are listed in [`ADOPTERS.md`](ADOPTERS.md) — open a PR to add
-yours, or say hello in a [discussion](https://github.com/Smana/runlore/discussions) if you'd rather
-stay unlisted.
-
-Nothing deployed yet? That's still worth hearing. Running
-[`hack/demo.sh`](#-try-it-in-one-minute--no-cluster-no-keys) takes a minute and needs no cluster,
-and what it got wrong about your platform is more useful to me than a star.
+---
 
 ## License
 
-[Apache-2.0](LICENSE).
+[Apache-2.0](LICENSE)
