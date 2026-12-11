@@ -5,11 +5,11 @@
   <img src="assets/logo.png" alt="RunLore" width="160" />
 </picture>
 
-# RunLore
+# Fulcrum (built on RunLore)
 
-**An open-source SRE agent that investigates incidents — and remembers what it learns.**
+**AI SRE & Change-Aware Control Plane — powered by Google Gemini, Slack/Teams ChatOps, Composio MCP connectors, and human-approved GitHub remediation.**
 
-### 📖 Read the docs → **[runlore.io](https://runlore.io/)**
+### 🌐 Live UI Preview → **[fulcrum-sre.vercel.app](https://fulcrum-sre.vercel.app)** · 🗺️ **[Detailed Architecture & Integration Plan](PLAN.md)** · 🏆 **[Challenge Spec](CHALLENGE.md)** · 📖 Upstream Docs → **[runlore.io](https://runlore.io/)**
 
 [![Docs](https://img.shields.io/badge/docs-runlore.io-14C9A6?logo=readthedocs&logoColor=white)](https://runlore.io/)
 [![CI](https://github.com/Smana/runlore/actions/workflows/ci.yaml/badge.svg)](https://github.com/Smana/runlore/actions/workflows/ci.yaml)

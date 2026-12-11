@@ -655,7 +655,7 @@ type scenarioTool struct {
 func (t scenarioTool) Name() string        { return t.name }
 func (t scenarioTool) Description() string { return t.desc }
 func (t scenarioTool) Schema() string {
-	return `{"type":"object","properties":{"namespace":{"type":"string"},"query":{"type":"string"}},"additionalProperties":true}`
+	return `{"type":"object","properties":{"namespace":{"type":"string"},"query":{"type":"string"}}}`
 }
 
 func (t scenarioTool) Call(ctx context.Context, _ string) (string, error) {
