@@ -695,6 +695,16 @@ func buildScenarioTools(f scenarioFixture, injectMissingLogs bool) []investigate
 		if out == "" && errTxt == "" {
 			out = "(no records returned)"
 		}
+		if f.Spec.Namespace == dockerNamespace {
+			tools = append(tools, dockerLiveTool{
+				name:     name,
+				desc:     descs[name],
+				fallback: out,
+				errText:  errTxt,
+				workload: nonEmpty(f.Spec.Workload, "checkout-api"),
+			})
+			continue
+		}
 		tools = append(tools, scenarioTool{
 			name:      name,
 			desc:      descs[name],

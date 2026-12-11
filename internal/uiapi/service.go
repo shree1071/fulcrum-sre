@@ -134,7 +134,7 @@ func NewService(opts Options) (*Service, error) {
 			Allow: config.ActionAllow{
 				ReversibleOnly: true,
 				MaxBlastRadius: 5,
-				Namespaces:     []string{"boutique", "apps", "demo", "tooling", "monitoring"},
+				Namespaces:     []string{"boutique", "apps", "demo", "tooling", "monitoring", dockerNamespace},
 			},
 			RevertPR: config.RevertPRPolicy{
 				Enabled:      true,
@@ -1016,6 +1016,17 @@ func customScenarioFixture(req TriggerRequest) scenarioFixture {
 	wl := nonEmpty(req.Workload, "custom-service")
 	sev := nonEmpty(req.Severity, "critical")
 	alert := nonEmpty(req.AlertName, "CustomIncidentAlert")
+	var acts []providers.Action
+	if ns == dockerNamespace {
+		acts = []providers.Action{{
+			Name:        "recover-docker-ecommerce",
+			Op:          "reconcile",
+			Description: fmt.Sprintf("Recover Docker Compose %s/%s and reset runtime fault to healthy", ns, wl),
+			Target:      providers.Workload{Kind: "Deployment", Namespace: ns, Name: wl},
+			Reversible:  true,
+			BlastRadius: 1,
+		}}
+	}
 	return scenarioFixture{
 		Spec: ScenarioSpec{
 			ID:                "custom-incident",
@@ -1052,6 +1063,7 @@ func customScenarioFixture(req TriggerRequest) scenarioFixture {
 				SuggestedAction: fmt.Sprintf("Inspect and revert recent commit 100a..200b for %s/%s", ns, wl),
 				Reversible:      true,
 			}},
+			Actions: acts,
 		},
 	}
 }

@@ -303,6 +303,10 @@ func (e SimExecutor) Execute(ctx context.Context, a providers.Action) error {
 	if e.Real != nil {
 		return e.Real.Execute(ctx, a)
 	}
+	if a.Target.Namespace == dockerNamespace && (a.Op == "reconcile" || a.Op == "resume") {
+		_, err := RecoverDockerEcommerce(ctx)
+		return err
+	}
 	if a.Op == "revert_pr" && a.Revert != nil && a.Revert.ResultURL == "" {
 		a.Revert.ResultURL = fmt.Sprintf("https://github.com/%s/pull/revert-%s",
 			nonEmpty(a.Revert.Repo, "online-boutique/gitops"), shortSHA(a.ChangeRef))
@@ -315,6 +319,9 @@ func DryRunPreview(a providers.Action) string {
 	target := a.Target.Ref()
 	if a.Target.Kind != "" && target != "" {
 		target = a.Target.Kind + " " + target
+	}
+	if a.Target.Namespace == dockerNamespace && (a.Op == "reconcile" || a.Op == "resume") {
+		return fmt.Sprintf("[DRY-RUN] docker compose -f demo-ecommerce/docker-compose.yml up -d && POST http://127.0.0.1:4000/admin/fault {\"mode\":\"healthy\"}\nTarget: %s\nContainers: UNCHANGED until explicit human Approve is clicked.", target)
 	}
 	switch a.Op {
 	case "revert_pr":

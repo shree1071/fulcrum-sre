@@ -1,0 +1,39 @@
+name: fulcrum-ecommerce
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: fulcrum-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  checkout-api:
+    build: ./checkout-api
+    container_name: fulcrum-checkout-api
+    environment:
+      PORT: "4000"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      APP_VERSION: "v2.4.1"
+      INITIAL_FAULT: "healthy"
+    ports:
+      - "4000:4000"
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  storefront:
+    build: ./storefront
+    container_name: fulcrum-storefront
+    environment:
+      PORT: "3000"
+      CHECKOUT_URL: http://checkout-api:4000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - checkout-api

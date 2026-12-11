@@ -340,3 +340,40 @@ func TestComposioEndpointsAndConnectorState(t *testing.T) {
 		t.Fatalf("unexpected composio connect result: %+v", cr)
 	}
 }
+
+func TestDockerStatusAndCustomRecoveryDryRun(t *testing.T) {
+	dir := t.TempDir()
+	svc, err := NewService(Options{WorkDir: dir, ForceOffline: true})
+	if err != nil {
+		t.Fatalf("NewService: %v", err)
+	}
+	h := NewHandler(svc)
+
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/api/docker/status", nil))
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /api/docker/status=%d body=%s", rr.Code, rr.Body.String())
+	}
+
+	rec, err := svc.TriggerInvestigation(context.Background(), TriggerRequest{
+		AlertName:    "EcommerceStorefrontDown",
+		Namespace:    dockerNamespace,
+		Workload:     "checkout-api",
+		Prompt:       "Storefront returning HTTP 503 on /api/checkout",
+		ForceOffline: true,
+	})
+	if err != nil {
+		t.Fatalf("TriggerInvestigation: %v", err)
+	}
+	done := waitForIncidentDone(t, svc, rec.ID)
+	if done.Status != "completed" {
+		t.Fatalf("expected completed, got %s (%s)", done.Status, done.APIError)
+	}
+	if len(done.Actions) == 0 || done.Actions[0].Op != "reconcile" {
+		t.Fatalf("expected reconcile action for docker-ecommerce, got %+v", done.Actions)
+	}
+	dry, err := svc.DryRunAction(done.Actions[0].ID, "tester")
+	if err != nil || dry.DryRunPreview == "" {
+		t.Fatalf("DryRunAction failed: err=%v preview=%q", err, dry.DryRunPreview)
+	}
+}

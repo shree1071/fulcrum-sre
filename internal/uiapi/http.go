@@ -44,6 +44,8 @@ func NewHandler(svc *Service) *Handler {
 	h.mux.HandleFunc("POST /api/mcp/call", h.handleMCPCall)
 	h.mux.HandleFunc("POST /api/eval/compare", h.handleRunEval)
 	h.mux.HandleFunc("GET /api/eval/report", h.handleGetEval)
+	h.mux.HandleFunc("GET /api/docker/status", h.handleDockerStatus)
+	h.mux.HandleFunc("POST /api/docker/fault", h.handleDockerFault)
 	return h
 }
 
@@ -375,6 +377,24 @@ func (h *Handler) handleMCPCall(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	res, err := h.svc.CallMCPTool(r.Context(), body.ServerID, body.Tool, body.Args)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, res)
+}
+
+func (h *Handler) handleDockerStatus(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, http.StatusOK, ProbeDockerEcommerce(r.Context()))
+}
+
+func (h *Handler) handleDockerFault(w http.ResponseWriter, r *http.Request) {
+	var req DockerFaultRequest
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+	res, err := h.svc.InjectDockerFault(r.Context(), req)
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return

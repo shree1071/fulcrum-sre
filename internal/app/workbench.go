@@ -36,14 +36,28 @@ func RunWorkbench(args []string) error {
 
 	log := logging.FromConfig(os.Stdout, "text", "info")
 
-	// Optional live Slack webhook delivery when SLACK_WEBHOOK_URL is configured.
-	var liveNotifier providers.Notifier
+	// Optional live Slack + Microsoft Teams webhook delivery when configured.
+	var notifiers []providers.Notifier
 	if hook := os.Getenv("SLACK_WEBHOOK_URL"); hook != "" {
 		sl := notify.NewSlack(hook)
 		sl.FeedbackButtons = true
 		sl.SilenceWindows = []time.Duration{1 * time.Hour, 4 * time.Hour, 24 * time.Hour}
-		liveNotifier = sl
+		notifiers = append(notifiers, sl)
 		log.Info("live Slack webhook delivery enabled (SLACK_WEBHOOK_URL present)")
+	}
+	if thook := os.Getenv("TEAMS_WEBHOOK_URL"); thook != "" {
+		dashURL := os.Getenv("FULCRUM_DASHBOARD_URL")
+		if dashURL == "" {
+			dashURL = "http://" + *addr
+		}
+		notifiers = append(notifiers, uiapi.NewTeamsWebhookNotifier(thook, dashURL))
+		log.Info("live Microsoft Teams webhook delivery enabled (TEAMS_WEBHOOK_URL present)")
+	}
+	var liveNotifier providers.Notifier
+	if len(notifiers) == 1 {
+		liveNotifier = notifiers[0]
+	} else if len(notifiers) > 1 {
+		liveNotifier = notify.NewMulti(log, notifiers...)
 	}
 
 	absWork, err := filepath.Abs(*workDir)
